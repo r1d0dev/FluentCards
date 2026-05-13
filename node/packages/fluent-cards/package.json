@@ -17,20 +17,23 @@
   ],
   "scripts": {
     "build": "tsc",
-    "test": "c8 --reporter=lcov --reporter=text node --test --require tsx/cjs tests/actions.test.ts tests/builder.test.ts tests/elements.test.ts tests/inputs.test.ts tests/serialization.test.ts tests/teams.test.ts tests/teams-features.test.ts tests/validation.test.ts tests/schema-conformance.test.ts tests/inputs-deep.test.ts tests/serialization-edge.test.ts tests/advanced.test.ts",
+    "test": "c8 --reporter=lcov --reporter=text node --test --require tsx/cjs tests/actions.test.ts tests/builder.test.ts tests/elements.test.ts tests/inputs.test.ts tests/serialization.test.ts tests/teams.test.ts tests/teams-features.test.ts tests/validation.test.ts tests/schema-conformance.test.ts tests/inputs-deep.test.ts tests/serialization-edge.test.ts tests/advanced.test.ts tests/mcp-integration.test.ts tests/mcp-reverse.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
     "docs": "typedoc",
     "prepublishOnly": "npm run build"
   },
   "c8": {
-    "include": ["src/**/*.ts"],
+    "include": [
+      "src/**/*.ts"
+    ],
     "report-dir": "tests/coverage"
   },
   "devDependencies": {
+    "@types/node": "^22.0.0",
+    "adaptive-cards-mcp": "^2.3.0",
     "c8": "^10.1.3",
     "tsx": "^4.19.3",
-    "typedoc": "^0.28.18",
-    "@types/node": "^22.0.0"
+    "typedoc": "^0.28.18"
   },
   "keywords": [
     "adaptive-cards",
