@@ -2,14 +2,16 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   validateCardFull,
-  type ValidateCardFullResult,
+  type ValidationResult,
 } from 'adaptive-cards-mcp';
 import {
   AdaptiveCardBuilder,
   validate,
   ValidationSeverity,
+  TextSize,
+  TextWeight,
 } from 'fluent-cards';
-import type { AdaptiveCard } from 'fluent-cards';
+import type { AdaptiveCard, Mention } from 'fluent-cards';
 
 /**
  * Integration tests that exercise the bidirectional validation workflow:
@@ -20,11 +22,11 @@ import type { AdaptiveCard } from 'fluent-cards';
  * carries its own `severity` field ("error" | "warning" | "info").
  */
 
-function mcpErrorCount(mcp: ValidateCardFullResult): number {
+function mcpErrorCount(mcp: ValidationResult): number {
   return mcp.errors?.filter((e) => e.severity === 'error').length ?? 0;
 }
 
-function mcpWarningCount(mcp: ValidateCardFullResult): number {
+function mcpWarningCount(mcp: ValidationResult): number {
   return mcp.errors?.filter((e) => e.severity === 'warning').length ?? 0;
 }
 
@@ -35,7 +37,7 @@ describe('mcp integration — structural edge cases', () => {
       .addTextBlock((b) => b.withText(''))
       .build();
 
-    const mcp = validateCardFull({ card, host: 'teams' });
+    const mcp = validateCardFull({ card: card as unknown as Record<string, unknown>, host: 'teams' });
     const fluent = validate(card);
 
     assert.ok(mcp.errors!.some((e) => e.message.includes('wrap')));
@@ -49,7 +51,7 @@ describe('mcp integration — structural edge cases', () => {
       .addImage((img) => img)
       .build();
 
-    const mcp = validateCardFull({ card, host: 'teams' });
+    const mcp = validateCardFull({ card: card as unknown as Record<string, unknown>, host: 'teams' });
     const fluent = validate(card);
 
     assert.ok(mcp.errors!.some((e) => e.message.toLowerCase().includes('url')));
@@ -62,7 +64,7 @@ describe('mcp integration — structural edge cases', () => {
       .addInputText((b) => b.withPlaceholder('Name'))
       .build();
 
-    const mcp = validateCardFull({ card, host: 'teams' });
+    const mcp = validateCardFull({ card: card as unknown as Record<string, unknown>, host: 'teams' });
     const fluent = validate(card);
 
     assert.ok(mcp.errors!.some((e) => e.message.includes('id')));
@@ -141,7 +143,7 @@ describe('mcp integration — version mismatch edge cases', () => {
     const fluent = validate(card);
     assert.ok(fluent.some((i) => i.code === 'VERSION_MISMATCH' && i.message.includes('Table')));
 
-    const mcp = validateCardFull({ card, host: 'teams' });
+    const mcp = validateCardFull({ card: card as unknown as Record<string, unknown>, host: 'teams' });
     assert.equal(mcpErrorCount(mcp), 0);
   });
 
@@ -182,10 +184,10 @@ describe('mcp integration — version mismatch edge cases', () => {
     const card = AdaptiveCardBuilder.create()
       .withVersion('1.5')
       .addTextBlock((b) => b.withText('x').withWrap(true))
-      .withMetadata({ webUrl: 'https://example.com' })
+      .withMetadata('https://example.com')
       .build();
 
-    const mcp = validateCardFull({ card, host: 'teams' });
+    const mcp = validateCardFull({ card: card as unknown as Record<string, unknown>, host: 'teams' });
     const fluent = validate(card);
 
     // MCP does not flag unknown properties in the current version; FluentCards does
@@ -201,7 +203,7 @@ describe('mcp integration — host compatibility', () => {
       .addTable((t) => t.addColumn({ width: 1 }))
       .build();
 
-    const mcp = validateCardFull({ card, host: 'outlook' });
+    const mcp = validateCardFull({ card: card as unknown as Record<string, unknown>, host: 'outlook' });
     assert.ok(mcp.errors!.some((e) => e.message.includes('Table is not supported on outlook')));
 
     const fluent = validate(card);
@@ -215,7 +217,7 @@ describe('mcp integration — host compatibility', () => {
       .addAction((a) => a.execute('Run'))
       .build();
 
-    const mcp = validateCardFull({ card, host: 'webex' });
+    const mcp = validateCardFull({ card: card as unknown as Record<string, unknown>, host: 'webex' });
     assert.ok(mcp.errors!.some((e) => e.message.includes('Action.Execute is not supported on webex')));
   });
 
@@ -225,7 +227,7 @@ describe('mcp integration — host compatibility', () => {
       .addTextBlock((b) => b.withText('x').withWrap(true))
       .build();
 
-    const mcp = validateCardFull({ card, host: 'viva-connections' });
+    const mcp = validateCardFull({ card: card as unknown as Record<string, unknown>, host: 'viva-connections' });
     assert.ok(mcp.errors!.some((e) => e.message.includes('exceeds')));
   });
 });
@@ -240,7 +242,7 @@ describe('mcp integration — selectAction and id edge cases', () => {
       )
       .build();
 
-    const mcp = validateCardFull({ card, host: 'teams' });
+    const mcp = validateCardFull({ card: card as unknown as Record<string, unknown>, host: 'teams' });
     const fluent = validate(card);
 
     // MCP does not flag this as an error in the current version
@@ -284,7 +286,7 @@ describe('mcp integration — selectAction and id edge cases', () => {
       .addTextBlock((b) => b.withId('dup').withText('B').withWrap(true))
       .build();
 
-    const mcp = validateCardFull({ card, host: 'teams' });
+    const mcp = validateCardFull({ card: card as unknown as Record<string, unknown>, host: 'teams' });
     const fluent = validate(card);
 
     assert.ok(mcp.errors!.some((e) => e.message.includes('Duplicate element ID')));
@@ -310,11 +312,11 @@ describe('mcp integration — Teams mention edge cases', () => {
     const card = AdaptiveCardBuilder.create()
       .withVersion('1.6')
       .addTextBlock((b) => b.withText('Hello team').withWrap(true))
-      .build() as AdaptiveCard & { msteams?: unknown };
+      .build() as AdaptiveCard & { msteams?: { entities: Mention[] } };
 
-    card.msteams = { entities: [{ type: 'mention', text: '<at>Alice</at>' }] };
+    card.msteams = { entities: [{ type: 'mention', text: '<at>Alice</at>', mentioned: { id: 'alice', name: 'Alice' } }] };
 
-    const mcp = validateCardFull({ card, host: 'teams' });
+    const mcp = validateCardFull({ card: card as unknown as Record<string, unknown>, host: 'teams' });
     const fluent = validate(card);
 
     // MCP does not reject or validate the msteams property in the current version
@@ -326,9 +328,9 @@ describe('mcp integration — Teams mention edge cases', () => {
     const card = AdaptiveCardBuilder.create()
       .withVersion('1.6')
       .addTextBlock((b) => b.withText('Hello <at>Alice</at>').withWrap(true))
-      .build() as AdaptiveCard & { msteams?: unknown };
+      .build() as AdaptiveCard & { msteams?: { entities: Mention[] } };
 
-    card.msteams = { entities: [{ type: 'mention', text: '<at>Alice</at>' }] };
+    card.msteams = { entities: [{ type: 'mention', text: '<at>Alice</at>', mentioned: { id: 'alice', name: 'Alice' } }] };
 
     const fluent = validate(card);
     assert.equal(fluent.filter((i) => i.code === 'ORPHANED_MENTION_ENTITY').length, 0);
@@ -362,13 +364,13 @@ describe('mcp integration — valid clean card', () => {
     const card = AdaptiveCardBuilder.create()
       .withVersion('1.6')
       .addTextBlock((b) =>
-        b.withText('Title').withWrap(true).withSize('large').withWeight('bolder')
+        b.withText('Title').withWrap(true).withSize(TextSize.Large).withWeight(TextWeight.Bolder)
       )
       .addInputText((it) => it.withId('name').withLabel('Name'))
       .addAction((a) => a.execute('save').withTitle('Save'))
       .build();
 
-    const mcp = validateCardFull({ card, host: 'teams' });
+    const mcp = validateCardFull({ card: card as unknown as Record<string, unknown>, host: 'teams' });
     const fluent = validate(card);
 
     // MCP still flags missing speak (accessibility info)

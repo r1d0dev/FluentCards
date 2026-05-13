@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {
   generateCard,
   dataToCard,
-  type GenerateCardResult,
-  type DataToCardResult,
+  type GenerateCardOutput,
 } from 'adaptive-cards-mcp';
 import {
   validate,
   ValidationSeverity,
 } from 'fluent-cards';
+import type { AdaptiveCard } from 'fluent-cards';
 
 /**
  * Reverse-direction integration tests:
@@ -29,7 +29,7 @@ describe('mcp reverse — generate_card → FluentCards validate', () => {
       version: '1.6',
     });
 
-    const issues = validate(generated.card);
+    const issues = validate(generated.card as unknown as AdaptiveCard);
     const errors = issues.filter((i) => i.severity === ValidationSeverity.Error);
     const warnings = issues.filter((i) => i.severity === ValidationSeverity.Warning);
 
@@ -46,7 +46,7 @@ describe('mcp reverse — generate_card → FluentCards validate', () => {
       version: '1.6',
     });
 
-    const issues = validate(generated.card);
+    const issues = validate(generated.card as unknown as AdaptiveCard);
     const inputErrors = issues.filter(
       (i) => i.severity === ValidationSeverity.Error && i.code === 'MISSING_INPUT_ID'
     );
@@ -62,7 +62,7 @@ describe('mcp reverse — generate_card → FluentCards validate', () => {
       version: '1.6',
     });
 
-    const issues = validate(generated.card);
+    const issues = validate(generated.card as unknown as AdaptiveCard);
     const errors = issues.filter((i) => i.severity === ValidationSeverity.Error);
 
     assert.equal(errors.length, 0, `Errors: ${errors.map((e) => `${e.code} at ${e.path}`).join(', ')}`);
@@ -76,7 +76,7 @@ describe('mcp reverse — generate_card → FluentCards validate', () => {
       version: '1.4',
     });
 
-    const issues = validate(generated.card);
+    const issues = validate(generated.card as unknown as AdaptiveCard);
     const versionMismatches = issues.filter((i) => i.code === 'VERSION_MISMATCH');
 
     // MCP deterministic generation may pick Table (v1.5+) for a v1.4 card.
@@ -97,7 +97,7 @@ describe('mcp reverse — generate_card → FluentCards validate', () => {
       version: '1.5',
     });
 
-    const issues = validate(generated.card);
+    const issues = validate(generated.card as unknown as AdaptiveCard);
     const versionMismatches = issues.filter((i) => i.code === 'VERSION_MISMATCH');
 
     assert.equal(versionMismatches.length, 0);
@@ -115,7 +115,7 @@ describe('mcp reverse — data_to_card → FluentCards validate', () => {
       host: 'teams',
     });
 
-    const issues = validate(generated.card);
+    const issues = validate(generated.card as unknown as AdaptiveCard);
     const errors = issues.filter((i) => i.severity === ValidationSeverity.Error);
 
     assert.equal(errors.length, 0, `Errors: ${errors.map((e) => e.code).join(', ')}`);
@@ -131,7 +131,7 @@ describe('mcp reverse — data_to_card → FluentCards validate', () => {
       host: 'teams',
     });
 
-    const issues = validate(generated.card);
+    const issues = validate(generated.card as unknown as AdaptiveCard);
     const logicErrors = issues.filter((i) => i.code === 'MIN_GREATER_THAN_MAX');
 
     assert.equal(logicErrors.length, 0);
@@ -144,7 +144,7 @@ describe('mcp reverse — data_to_card → FluentCards validate', () => {
       host: 'teams',
     });
 
-    const issues = validate(generated.card);
+    const issues = validate(generated.card as unknown as AdaptiveCard);
     const emptyErrors = issues.filter(
       (i) => ['MISSING_FACTS', 'MISSING_INLINES', 'MISSING_IMAGES', 'MISSING_ACTIONSET_ACTIONS', 'EMPTY_CONTAINER'].includes(i.code)
     );
@@ -162,7 +162,7 @@ describe('mcp reverse — edge cases and error surfacing', () => {
       version: '1.6',
     });
 
-    const issues = validate(generated.card);
+    const issues = validate(generated.card as unknown as AdaptiveCard);
     // Empty content may produce an empty card; FluentCards warns about that
     const emptyCard = issues.filter((i) => i.code === 'EMPTY_CARD');
     const errors = issues.filter((i) => i.severity === ValidationSeverity.Error);
@@ -179,7 +179,7 @@ describe('mcp reverse — edge cases and error surfacing', () => {
       version: '1.6',
     });
 
-    const issues = validate(generated.card);
+    const issues = validate(generated.card as unknown as AdaptiveCard);
     const urlErrors = issues.filter((i) => i.code === 'MISSING_IMAGE_URL');
     const urlWarnings = issues.filter((i) => i.code === 'INVALID_IMAGE_URL');
 
@@ -200,8 +200,9 @@ describe('mcp reverse — edge cases and error surfacing', () => {
       version: '1.6',
     });
 
-    const issues = validate(generated.card);
-    const actionCount = (generated.card.actions ?? []).length;
+    const issues = validate(generated.card as unknown as AdaptiveCard);
+    const cardActions = generated.card.actions;
+    const actionCount = Array.isArray(cardActions) ? cardActions.length : 0;
     const tooMany = issues.filter((i) => i.code === 'TOO_MANY_ACTIONS');
 
     // If more than 5 actions, FluentCards warns; MCP may or may not
@@ -219,7 +220,7 @@ describe('mcp reverse — edge cases and error surfacing', () => {
       version: '1.6',
     });
 
-    const issues = validate(generated.card);
+    const issues = validate(generated.card as unknown as AdaptiveCard);
     const errors = issues.filter((i) => i.severity === ValidationSeverity.Error);
 
     assert.equal(errors.length, 0, `Errors: ${errors.map((e) => `${e.code} at ${e.path}`).join(', ')}`);
@@ -239,7 +240,7 @@ describe('mcp reverse — combined generate + validate workflow', () => {
     assert.ok(generated.validation?.valid || generated.validation?.errors?.length === 0);
 
     // FluentCards secondary validation
-    const fluentIssues = validate(generated.card);
+    const fluentIssues = validate(generated.card as unknown as AdaptiveCard);
     const errors = fluentIssues.filter((i) => i.severity === ValidationSeverity.Error);
 
     assert.equal(errors.length, 0, `FluentCards errors: ${errors.map((e) => e.code).join(', ')}`);
